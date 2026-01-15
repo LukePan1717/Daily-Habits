@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Resolution Tracker</title>
+  <style>
+    :root { --bg:#0b0f17; --card:#121a29; --muted:#9fb0cc; --text:#eaf0ff; --accent:#6aa9ff; --ok:#3ddc97; --warn:#ffd166; --bad:#ff6b6b; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial; background: linear-gradient(180deg, #070a10, var(--bg)); color: var(--text); }
+    .wrap { max-width: 760px; margin: 0 auto; padding: 18px 14px 28px; }
+    h1 { margin: 6px 0 10px; font-size: 22px; }
+    .sub { color: var(--muted); font-size: 13px; line-height: 1.35; margin-bottom: 14px;}
+    .grid { display: grid; gap: 12px; }
+    .cards { display:grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    @media (max-width: 680px) { .cards { grid-template-columns: 1fr; } }
+    .card { background: rgba(18,26,41,0.9); border: 1px solid rgba(255,255,255,0.06); border-radius: 16px; padding: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.25); }
+    .card h3 { margin: 0 0 6px; font-size: 14px; display:flex; justify-content:space-between; gap:8px; align-items:center;}
+    .pill { font-size: 12px; padding: 3px 8px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.10); color: var(--muted); }
+    .row { display:flex; justify-content:space-between; gap:10px; align-items:center; margin-top: 8px; }
+    .big { font-size: 22px; font-weight: 700; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .bar { height: 10px; background: rgba(255,255,255,0.08); border-radius: 999px; overflow:hidden; margin-top: 8px; }
+    .fill { height: 100%; width: 0%; background: var(--accent); border-radius: 999px; transition: width 250ms ease; }
+    .ok { background: var(--ok); }
+    .warn { background: var(--warn); }
+    .bad { background: var(--bad); }
+    textarea { width: 100%; min-height: 110px; border-radius: 14px; padding: 12px; border: 1px solid rgba(255,255,255,0.10); background: rgba(255,255,255,0.04); color: var(--text); resize: vertical; outline: none; }
+    textarea::placeholder { color: rgba(159,176,204,0.7); }
+    .btns { display:flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+    button {
+      border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(255,255,255,0.06);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-weight: 650;
+      cursor:pointer;
+    }
+    button.primary { background: rgba(106,169,255,0.18); border-color: rgba(106,169,255,0.35); }
+    button.danger { background: rgba(255,107,107,0.14); border-color: rgba(255,107,107,0.3); }
+    .split { display:grid; grid-template-columns: 1.2fr 0.8fr; gap: 12px; }
+    @media (max-width: 680px) { .split { grid-template-columns: 1fr; } }
+    .log { max-height: 360px; overflow:auto; padding-right: 6px; }
+    .entry { padding: 10px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.08); margin-bottom: 10px; background: rgba(0,0,0,0.10); }
+    .entry .top { display:flex; justify-content:space-between; gap:8px; align-items:center; }
+    .entry .date { font-size: 12px; color: var(--muted); }
+    .entry .tags { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; }
+    .tag { font-size: 11px; padding: 2px 8px; border-radius:999px; border: 1px solid rgba(255,255,255,0.12); color: var(--muted); }
+    .insight { margin-top: 8px; color: var(--muted); font-size: 12px; line-height: 1.35;}
+    .footer { margin-top: 14px; color: var(--muted); font-size: 12px; }
+    code { background: rgba(255,255,255,0.06); padding: 2px 6px; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Resolution Tracker</h1>
+    <div class="sub">
+      Log your day in natural language. The tracker tries to extract minutes for <b>Exercise</b>, <b>English</b>, and <b>Meditation</b>, and gives you simple feedback.
+      Data is stored locally on your device (LocalStorage).
+    </div>
+
+    <div class="cards">
+      <div class="card" id="card-ex">
+        <h3>🏃 Exercise <span class="pill">Target 30m • MVP 5m</span></h3>
+        <div class="row"><div class="big" id="ex-today">0m</div><div class="muted">Today</div></div>
+        <div class="bar"><div class="fill" id="ex-bar"></div></div>
+        <div class="row"><div class="muted">Streak</div><div class="big" style="font-size:16px" id="ex-streak">0</div></div>
+      </div>
+
+      <div class="card" id="card-en">
+        <h3>📘 English <span class="pill">Target 30m • MVP 10m</span></h3>
+        <div class="row"><div class="big" id="en-today">0m</div><div class="muted">Today</div></div>
+        <div class="bar"><div class="fill" id="en-bar"></div></div>
+        <div class="row"><div class="muted">Streak</div><div class="big" style="font-size:16px" id="en-streak">0</div></div>
+      </div>
+
+      <div class="card" id="card-me">
+        <h3>🧘 Meditation <span class="pill">Target 10m • MVP 2m</span></h3>
+        <div class="row"><div class="big" id="me-today">0m</div><div class="muted">Today</div></div>
+        <div class="bar"><div class="fill" id="me-bar"></div></div>
+        <div class="row"><div class="muted">Streak</div><div class="big" style="font-size:16px" id="me-streak">0</div></div>
+      </div>
+    </div>
+
+    <div class="split">
+      <div class="card">
+        <h3>✍️ Daily log <span class="pill" id="today-pill"></span></h3>
+        <textarea id="input" placeholder="Example: Exercised 20 minutes, English 35 min listening, meditated 8m. Felt stressed but better after English."></textarea>
+        <div class="btns">
+          <button class="primary" id="save">Save entry</button>
+          <button id="analyze">Analyze without saving</button>
+          <button class="danger" id="reset">Reset all data</button>
+        </div>
+        <div class="footer">
+          Tips: You can write naturally. Keywords that help: <code>exercise</code>, <code>workout</code>, <code>run</code>, <code>english</code>, <code>study</code>, <code>listen</code>, <code>meditate</code>, <code>breathing</code>.
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>🧠 AI-style feedback <span class="pill">local</span></h3>
+        <div id="feedback" class="muted">Write an update and tap “Analyze”.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>📚 History <span class="pill" id="count-pill">0 entries</span></h3>
+      <div class="log" id="log"></div>
+    </div>
+  </div>
+
+<script>
+  // ----- Config -----
+  const TARGETS = {
+    exercise: { target: 30, mvp: 5 },
+    english:  { target: 30, mvp: 10 },
+    meditate: { target: 10, mvp: 2 },
+  };
+
+  // ----- Storage -----
+  const KEY = "resolution_tracker_v1";
+  const load = () => JSON.parse(localStorage.getItem(KEY) || "[]");
+  const saveAll = (arr) => localStorage.setItem(KEY, JSON.stringify(arr));
+
+  // ----- Date helpers (local) -----
+  const todayISO = () => new Date().toISOString().slice(0,10);
+  const dayKey = (d) => (typeof d === "string" ? d : d.toISOString().slice(0,10));
+
+  // ----- Lightweight NLP extraction -----
+  // Looks for patterns like "exercise 20", "worked out 30 minutes", "english 15m", etc.
+  function extractMinutes(text) {
+    const t = text.toLowerCase();
+    const minutes = { exercise: 0, english: 0, meditate: 0 };
+
+    // helper: max extracted value for a category
+    function findForCategory(patterns) {
+      let max = 0;
+      for (const re of patterns) {
+        const matches = [...t.matchAll(re)];
+        for (const m of matches) {
+          const val = Number(m[1]);
+          if (!Number.isNaN(val)) max = Math.max(max, val);
+        }
+      }
+      return max;
+    }
+
+    minutes.exercise = findForCategory([
+      /exercise\D{0,12}(\d{1,3})\s*(?:m|min|mins|minutes)\b/g,
+      /workout\D{0,12}(\d{1,3})\s*(?:m|min|mins|minutes)\b/g,
+      /run\D{0,12}(\d{1,3})\s*(?:m|min|mins|minutes)\b/g,
+      /gym\D{0,12}(\d{1,3})\s*(?:m|min|mins|minutes)\b/g,
+    ]);
+
+    minutes.english = findForCategory([
+      /english\D{0,12}(\d{1,3})\s*(?:m|min|mins|minutes)\b/g,
+      /study\D{0,12}(\d{1,3})\s*(?:m|min|mins|minutes)\b/g,
+      /list(en|ening)?\D{0,12}(\d{1,3})\s*(?:m|min|mins|minutes)\b/g, // capture group shift
+      /reading\D{0,12}(\d{1,3})\s*(?:m|min|mins|minutes)\b/g,
+      /speaking\D{0,12}(\d{1,3})\s*(?:m|min|mins|minutes)\b/g,
+    ].map(re => re.source.includes("list") ? new RegExp(re.source, "g") : re));
+
+    // Fix for listening regex capture groups: if it matched, number might be group 2.
+    const listeningMatches = [...t.matchAll(/list(?:en|ening)?\D{0,12}(\d{1,3})\s*(?:m|min|mins|minutes)\b/g)];
+    for (const m of listeningMatches) minutes.english = Math.max(minutes.english, Number(m[1]) || 0);
+
+    minutes.meditate = findForCategory([
+      /meditat(e|ion)?\D{0,12}(\d{1,3})\s*(?:m|min|mins|minutes)\b/g,
+      /breath(ing)?\D{0,12}(\d{1,3})\s*(?:m|min|mins|minutes)\b/g,
+    ]);
+
+    // Fix meditation capture groups similar issue
+    const med1 = [...t.matchAll(/meditat(?:e|ion)?\D{0,12}(\d{1,3})\s*(?:m|min|mins|minutes)\b/g)];
+    for (const m of med1) minutes.meditate = Math.max(minutes.meditate, Number(m[1]) || 0);
+    const br1 = [...t.matchAll(/breath(?:ing)?\D{0,12}(\d{1,3})\s*(?:m|min|mins|minutes)\b/g)];
+    for (const m of br1) minutes.meditate = Math.max(minutes.meditate, Number(m[1]) || 0);
+
+    return minutes;
+  }
+
+  // ----- Simple sentiment (keyword-based, local) -----
+  function sentimentScore(text) {
+    const t = text.toLowerCase();
+    const pos = ["good","great","happy","proud","calm","better","nice","energized","motivated","win","progress"];
+    const neg = ["bad","sad","tired","stressed","anxious","angry","overwhelmed","lazy","fail","worse","hard","rough"];
+    let s = 0;
+    for (const w of pos) if (t.includes(w)) s += 1;
+    for (const w of neg) if (t.includes(w)) s -= 1;
+    // normalize to -1..+1
+    const score = Math.max(-1, Math.min(1, s / 5));
+    const conf = Math.min(0.9, 0.4 + Math.abs(score) * 0.6);
+    return { score, conf };
+  }
+
+  function statusFor(minutes, cfg) {
+    if (minutes >= cfg.target) return "Full";
+    if (minutes >= cfg.mvp && minutes > 0) return "Partial";
+    return "Miss";
+  }
+
+  function momentumFromStatuses(st) {
+    // 0..3 based on how many Full/Partial
+    let m = 0;
+    for (const k of Object.keys(st)) {
+      if (st[k] === "Full") m += 1;
+      else if (st[k] === "Partial") m += 0.5;
+    }
+    return Math.max(0, Math.min(3, Math.round(m)));
+  }
+
+  function pickNextAction(minutes) {
+    // pick the weakest area and propose an <=10 min action
+    const gaps = [
+      { key: "exercise", gap: Math.max(0, TARGETS.exercise.mvp - minutes.exercise), msg: "Do a 5–10 min walk or stretch after your next meal." },
+      { key: "english",  gap: Math.max(0, TARGETS.english.mvp  - minutes.english),  msg: "Do 10 min English: 1 short video + repeat 5 phrases." },
+      { key: "meditate", gap: Math.max(0, TARGETS.meditate.mvp - minutes.meditate), msg: "Do 2–5 min breathing: inhale 4s, exhale 6s." },
+    ];
+    gaps.sort((a,b)=>b.gap - a.gap);
+    return gaps[0].msg;
+  }
+
+  function formatSent(score) {
+    if (score > 0.15) return "Positive";
+    if (score < -0.15) return "Negative";
+    return "Neutral";
+  }
+
+  // ----- UI render -----
+  const $ = (id) => document.getElementById(id);
+
+  function setBar(id, minutes, target) {
+    const pct = Math.max(0, Math.min(100, (minutes / target) * 100));
+    const el = $(id);
+    el.style.width = pct + "%";
+    el.classList.remove("ok","warn","bad");
+    if (pct >= 100) el.classList.add("ok");
+    else if (pct >= 50) el.classList.add("warn");
+    else el.classList.add("bad");
+  }
+
+  function calcStreak(entries, key) {
+    // consecutive days with MVP or more (ending today if today exists else ending at last entry date)
+    const byDate = new Map(entries.map(e => [e.date, e]));
+    // start at today; if no entry today, start at yesterday
+    let d = new Date();
+    let iso = dayKey(d);
+    if (!byDate.has(iso)) {
+      d.setDate(d.getDate() - 1);
+      iso = dayKey(d);
+    }
+    let streak = 0;
+    while (true) {
+      const row = byDate.get(iso);
+      if (!row) break;
+      const mins = row.minutes[key] || 0;
+      if (mins >= TARGETS[key].mvp) streak++;
+      else break;
+      d.setDate(d.getDate() - 1);
+      iso = dayKey(d);
+    }
+    return streak;
+  }
+
+  function renderCards(entries) {
+    const today = todayISO();
+    const todayEntry = entries.find(e => e.date === today);
+    const mins = todayEntry ? todayEntry.minutes : {exercise:0, english:0, meditate:0};
+
+    $("ex-today").textContent = `${mins.exercise || 0}m`;
+    $("en-today").textContent = `${mins.english || 0}m`;
+    $("me-today").textContent = `${mins.meditate || 0}m`;
+
+    setBar("ex-bar", mins.exercise || 0, TARGETS.exercise.target);
+    setBar("en-bar", mins.english || 0, TARGETS.english.target);
+    setBar("me-bar", mins.meditate || 0, TARGETS.meditate.target);
+
+    $("ex-streak").textContent = calcStreak(entries, "exercise");
+    $("en-streak").textContent = calcStreak(entries, "english");
+    $("me-streak").textContent = calcStreak(entries, "meditate");
+  }
+
+  function renderLog(entries) {
+    $("count-pill").textContent = `${entries.length} entr${entries.length === 1 ? "y" : "ies"}`;
+    const container = $("log");
+    container.innerHTML = "";
+    const sorted = [...entries].sort((a,b)=> b.date.localeCompare(a.date));
+    for (const e of sorted) {
+      const div = document.createElement("div");
+      div.className = "entry";
+      const tags = [
+        `🏃 ${e.status.exercise} (${e.minutes.exercise}m)`,
+        `📘 ${e.status.english} (${e.minutes.english}m)`,
+        `🧘 ${e.status.meditate} (${e.minutes.meditate}m)`,
+        `🙂 ${e.sentiment.label}`
+      ];
+      div.innerHTML = `
+        <div class="top">
+          <div class="date">${e.date}</div>
+          <div class="tags">${tags.map(t=>`<span class="tag">${t}</span>`).join("")}</div>
+        </div>
+        <div class="insight"><b>Update:</b> ${escapeHtml(e.text).slice(0,260)}${e.text.length>260?"…":""}</div>
+        <div class="insight"><b>Coach:</b> ${escapeHtml(e.coach)}</div>
+      `;
+      container.appendChild(div);
+    }
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  }
+
+  function analyzeText(text) {
+    const minutes = extractMinutes(text);
+
+    const status = {
+      exercise: statusFor(minutes.exercise, TARGETS.exercise),
+      english:  statusFor(minutes.english, TARGETS.english),
+      meditate: statusFor(minutes.meditate, TARGETS.meditate),
+    };
+
+    const sent = sentimentScore(text);
+    const label = formatSent(sent.score);
+
+    const momentum = momentumFromStatuses(status);
+
+    const coach = (() => {
+      const wins = Object.entries(status).filter(([k,v])=>v==="Full").map(([k])=>k);
+      const partials = Object.entries(status).filter(([k,v])=>v==="Partial").map(([k])=>k);
+      const misses = Object.entries(status).filter(([k,v])=>v==="Miss").map(([k])=>k);
+
+      const next = pickNextAction(minutes);
+
+      const winMsg = wins.length ? `Nice job on ${wins.join(", ")}.` : (partials.length ? `Good effort—MVP counts (${partials.join(", ")}).` : `Today might have been heavy. That’s okay.`);
+      const missMsg = misses.length ? `Main gap: ${misses[0]}.` : `You're covering all areas.`;
+      const sentMsg = `Sentiment: ${label} (score ${sent.score.toFixed(2)}, conf ${sent.conf.toFixed(2)}).`;
+      const momMsg = `Momentum: ${momentum}/3.`;
+      return `${winMsg} ${missMsg} ${sentMsg} ${momMsg} Next tiny move: ${next}`;
+    })();
+
+    return {
+      minutes,
+      status,
+      sentiment: { score: sent.score, conf: sent.conf, label },
+      momentum,
+      coach
+    };
+  }
+
+  function renderFeedback(a) {
+    $("feedback").innerHTML = `
+      <div style="margin-bottom:8px"><b>Extracted minutes</b></div>
+      <div class="muted">🏃 Exercise: <b>${a.minutes.exercise}m</b> → ${a.status.exercise}</div>
+      <div class="muted">📘 English: <b>${a.minutes.english}m</b> → ${a.status.english}</div>
+      <div class="muted">🧘 Meditation: <b>${a.minutes.meditate}m</b> → ${a.status.meditate}</div>
+      <div style="margin-top:10px" class="muted"><b>Coach</b>: ${escapeHtml(a.coach)}</div>
+    `;
+  }
+
+  // ----- Actions -----
+  function upsertEntry(entries, entry) {
+    const idx = entries.findIndex(e => e.date === entry.date);
+    if (idx >= 0) entries[idx] = entry;
+    else entries.push(entry);
+    return entries;
+  }
+
+  function refresh() {
+    const entries = load();
+    renderCards(entries);
+    renderLog(entries);
+  }
+
+  $("today-pill").textContent = todayISO();
+
+  $("analyze").addEventListener("click", () => {
+    const text = $("input").value.trim();
+    if (!text) { $("feedback").textContent = "Type an update first."; return; }
+    const a = analyzeText(text);
+    renderFeedback(a);
+  });
+
+  $("save").addEventListener("click", () => {
+    const text = $("input").value.trim();
+    if (!text) { $("feedback").textContent = "Type an update first."; return; }
+
+    const a = analyzeText(text);
+    renderFeedback(a);
+
+    let entries = load();
+    const entry = {
+      date: todayISO(),
+      text,
+      minutes: a.minutes,
+      status: a.status,
+      sentiment: a.sentiment,
+      momentum: a.momentum,
+      coach: a.coach
+    };
+    entries = upsertEntry(entries, entry);
+    saveAll(entries);
+
+    $("input").value = "";
+    refresh();
+  });
+
+  $("reset").addEventListener("click", () => {
+    const ok = confirm("Reset all data on this device?");
+    if (!ok) return;
+    localStorage.removeItem(KEY);
+    $("input").value = "";
+    $("feedback").textContent = "Data reset.";
+    refresh();
+  });
+
+  // init
+  refresh();
+</script>
+</body>
+</html>
